@@ -155,13 +155,6 @@ body { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 }
 @keyframes hint { to { opacity: .45 } }
 
-@media (prefers-reduced-motion: reduce) {
-  .tree i { animation: none; opacity: 1; transform: translateY(var(--y)); }
-  .tree i::after, .orb, .fw { animation: none; }
-  .orb, .fw { display: none; }
-  .topstar { animation: none; opacity: 1; transform: none; }
-  .greet { animation: none; opacity: 1; transform: none; filter: none; }
-}
 
 
 
@@ -189,7 +182,6 @@ body { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 .l .dots{stroke-width:2;opacity:.6}.l .beads{display:none}
 .h0{fill:#fff;filter:drop-shadow(0 0 4px #fff) drop-shadow(0 0 12px var(--accent))}
 .h1{fill:var(--accent-soft);opacity:.85}.h2{fill:var(--accent-soft);opacity:.6}
-@media (prefers-reduced-motion:reduce){.treegroup,.dust{display:none}.rv{animation:none;stroke-dashoffset:0}.hd{display:none}.dots,.beads{animation:none}}
 </style>
 </head>
 <body onclick="location.reload()">
