@@ -147,6 +147,12 @@
   var BLOCKS = '.cell-latest, .cell-hero, .cell-intro, .cell-spotlight, .cell-older, .home-featured > .bento-cell';
   var matter = null, loose = false, busy = false;
 
+  // iOS only hands out motion data if asked during a tap.
+  function askTilt() {
+    var D = window.DeviceOrientationEvent;
+    if (D && D.requestPermission) D.requestPermission().catch(function () { });
+  }
+
   function loadMatter() {
     return matter || (matter = new Promise(function (ok, fail) {
       var t = document.createElement('script');
@@ -189,11 +195,15 @@
     var bottom = Math.max.apply(null, rects.map(function (r) { return r.bottom; }));
     var floorY = narrow ? height : Math.max(height, bottom), T = 400;
     var wall = function (x, y, w, h) { return M.Bodies.rectangle(x, y, w, h, { isStatic: true }); };
-    var floor = wall(width / 2, floorY + T / 2, width * 3, T);
+    var floor = wall(width / 2, floorY + T / 2, 12000, T);
+    var left = wall(-T / 2, 0, T, 24000), right = wall(width + T / 2, 0, T, 24000), ceiling = null;
     M.Composite.add(engine.world, blocks.map(function (b) { return b.body; }).concat(
-      floor, wall(-T / 2, 0, T, height * 20), wall(width + T / 2, 0, T, height * 20)));
+      floor, left, right));
 
-    blocks.forEach(function (b) {
+    blocks.forEach(function (b, i) {
+      var size = rects[i];
+      b.el.style.boxSizing = 'border-box';
+      b.el.style.width = size.width + 'px'; b.el.style.height = size.height + 'px';
       if (getComputedStyle(b.el).position === 'static') b.el.style.position = 'relative';
       b.el.style.zIndex = 5; b.el.style.scale = scale; b.el.style.touchAction = 'none'; b.el.style.userSelect = 'none'; b.el.style.webkitUserSelect = 'none';
     });
@@ -230,7 +240,49 @@
     addEventListener('pointercancel', release, opt);
     addEventListener('click', function (e) { if (dragged) { e.preventDefault(); e.stopImmediatePropagation(); } }, opt);
     addEventListener('dragstart', function (e) { e.preventDefault(); }, opt);
-    addEventListener('resize', function () { if (document.documentElement.clientWidth !== width && loose) stop(); }, opt);
+
+    // Tilt: gravity follows the real "down". Devices without a sensor never send angles.
+    addEventListener('deviceorientation', function (e) {
+      if (e.beta === null || e.gamma === null) return;
+      var b = e.beta * Math.PI / 180, g = e.gamma * Math.PI / 180;
+      var x = Math.cos(b) * Math.sin(g), y = Math.sin(b);
+      var turn = ((screen.orientation ? screen.orientation.angle : window.orientation || 0) + 360) % 360;
+      engine.gravity.x = turn === 90 ? y : turn === 270 ? -y : turn === 180 ? -x : x;
+      engine.gravity.y = turn === 90 ? -x : turn === 270 ? x : turn === 180 ? -y : y;
+      // A lid, so tipping the phone over can't lose the cards off the top. Added once the rain-in is done.
+      if (!ceiling && performance.now() - dropped > 2500) {
+        ceiling = wall(width / 2, -T / 2, 12000, T);
+        M.Composite.add(engine.world, ceiling);
+        blocks.forEach(function (b) { keepInside(b.body); });
+      }
+    }, opt);
+
+    function keepInside(body) {
+      var p = body.position;
+      if (p.x < 0 || p.x > width || p.y < 0 || p.y > height) {
+        M.Body.setPosition(body, { x: width / 2, y: height / 3 });
+        M.Body.setVelocity(body, { x: 0, y: 0 });
+      }
+    }
+
+    // Rotating a phone keeps the cards loose and refits the walls. A resized desktop window resets.
+    addEventListener('resize', function () {
+      var w = document.documentElement.clientWidth;
+      if (!loose || w === width) return;
+      if (!matchMedia('(pointer: coarse)').matches) return stop();
+      width = w; height = floorY = innerHeight;
+      scrollTo(0, 0);
+      blocks.forEach(function (b) {
+        b.el.style.translate = b.el.style.rotate = b.el.style.scale = 'none';
+        var r = b.el.getBoundingClientRect();
+        b.x = r.left + r.width / 2; b.y = r.top + r.height / 2;
+        b.el.style.scale = scale;
+      });
+      M.Body.setPosition(floor, { x: width / 2, y: height + T / 2 });
+      M.Body.setPosition(right, { x: width + T / 2, y: 0 });
+      if (ceiling) M.Body.setPosition(ceiling, { x: width / 2, y: -T / 2 });
+      blocks.forEach(function (b) { keepInside(b.body); });
+    }, opt);
 
     function stop() {
       loose = false; off.abort();
@@ -240,7 +292,7 @@
       });
     }
 
-    var then = performance.now(), acc = 0;
+    var dropped = performance.now(), then = dropped, acc = 0;
     (function tick(now) {
       if (!loose) return;
       if (!els[0].isConnected) return stop();
@@ -255,7 +307,7 @@
         blocks.forEach(function (b) {
           var v = b.body.velocity, speed = Math.hypot(v.x, v.y);
           if (speed > 30) M.Body.setVelocity(b.body, { x: v.x * 30 / speed, y: v.y * 30 / speed });
-          if (b.body.position.y > floorY + 100) M.Body.setPosition(b.body, { x: width / 2, y: 0 });
+          if (b.body.position.y > floorY + 100 || (ceiling && b.body.position.y < -100)) M.Body.setPosition(b.body, { x: width / 2, y: 0 });
         });
       }
       blocks.forEach(function (b) {
@@ -290,7 +342,7 @@
     e.preventDefault(); e.stopPropagation();
     if (busy) return;
     busy = true;
-    audio();
+    audio(); askTilt();
     var x = e.clientX, y = e.clientY, img = photo();
     var fall = function () { loadMatter().then(function (M) { busy = false; drop(M); }, function () { busy = false; }); };
     if (!img) return fall();
