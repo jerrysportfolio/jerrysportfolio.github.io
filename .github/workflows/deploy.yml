@@ -40,6 +40,10 @@ jobs:
             html-minifier-terser --collapse-whitespace --remove-comments --minify-css true --minify-js true -o "$file" "$file"
           done
 
+      # Kept in the repo but not published. Delete this step to put /yuko back online.
+      - name: Exclude unpublished pages
+        run: rm -rf ./yuko
+
       - name: Deploy to GitHub Pages
         uses: JamesIves/github-pages-deploy-action@v4
         with:
