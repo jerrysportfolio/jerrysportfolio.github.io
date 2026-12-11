@@ -1014,6 +1014,70 @@
     }
   }
 
+  // Bends the page around the navbar's rim: an SVG displacement filter used as a
+  // backdrop-filter, which only Chromium renders.
+  function initNavRefraction() {
+    var navbar = document.querySelector('.navbar');
+    if (!navbar || !navigator.userAgentData || !window.ResizeObserver) return;
+    var NS = 'http://www.w3.org/2000/svg';
+    var BEZEL = 26, SCALE = 56;
+
+    // Pill-shaped map: pixels within BEZEL of the rim sample from further inside.
+    function makeMap(w, h) {
+      var c = document.createElement('canvas');
+      c.width = w; c.height = h;
+      var ctx = c.getContext('2d'), img = ctx.createImageData(w, h), r = h / 2;
+      for (var y = 0; y < h; y++) {
+        for (var x = 0; x < w; x++) {
+          var px = x + 0.5, dy = y + 0.5 - r;
+          var dx = px - Math.min(Math.max(px, r), w - r);
+          var len = Math.hypot(dx, dy);
+          var k = Math.pow(Math.min(Math.max(1 - (r - len) / BEZEL, 0), 1), 2);
+          var i = (y * w + x) * 4;
+          img.data[i] = 128 - (len ? dx / len : 0) * k * 127;
+          img.data[i + 1] = 128 - (len ? dy / len : 0) * k * 127;
+          img.data[i + 2] = 128;
+          img.data[i + 3] = 255;
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+      return c.toDataURL();
+    }
+
+    function node(name, attrs, parent) {
+      var n = document.createElementNS(NS, name);
+      for (var k in attrs) n.setAttribute(k, attrs[k]);
+      parent.appendChild(n);
+      return n;
+    }
+
+    var svg = node('svg', { width: 0, height: 0, 'aria-hidden': 'true' }, document.body);
+    svg.style.position = 'absolute';
+    var current = null, version = 0;
+
+    // Chrome doesn't repaint a backdrop filter edited in place, so each resize
+    // builds a new one and points the CSS at it once its map has decoded.
+    new ResizeObserver(function () {
+      var w = navbar.offsetWidth, h = navbar.offsetHeight;
+      if (!w || !h) return;
+      var mine = ++version, href = makeMap(w, h), img = new Image();
+      img.src = href;
+      img.decode().then(function () {
+        if (mine !== version) return;
+        var id = 'nav-refraction-' + mine;
+        var f = node('filter', { id: id, x: 0, y: 0, width: w, height: h, filterUnits: 'userSpaceOnUse',
+          primitiveUnits: 'userSpaceOnUse', 'color-interpolation-filters': 'sRGB' }, svg);
+        node('feImage', { x: 0, y: 0, width: w, height: h, href: href, result: 'map', preserveAspectRatio: 'none' }, f);
+        node('feDisplacementMap', { in: 'SourceGraphic', in2: 'map', scale: SCALE,
+          xChannelSelector: 'R', yChannelSelector: 'G' }, f);
+        document.documentElement.style.setProperty('--nav-refraction', 'url(#' + id + ')');
+        document.documentElement.classList.add('nav-refract');
+        if (current) current.remove();
+        current = f;
+      });
+    }).observe(navbar, { box: 'border-box' });
+  }
+
   function initNavIndicator() {
     var nav = document.querySelector('.nav-links');
     if (!nav) return;
@@ -1637,6 +1701,7 @@
     }
     initChrome();
     initNavIndicator();
+    initNavRefraction();
     initPageBehaviors(document);
   });
 

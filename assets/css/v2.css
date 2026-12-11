@@ -122,11 +122,10 @@ body.portal-down.portal-fade::before{opacity:.9;}
 /* ---------- navbar (liquid glass) ---------- */
 /*
   Approach: layered backdrop-filter blur+saturate with a specular inset
-  highlight, plus a cheap pointer-following highlight gradient — chosen over
-  SVG feDisplacementMap refraction or WebGL shader approaches (both looked
-  more "liquid" but are Chrome-only / GPU-heavy and either break or fall
-  back to nothing in Safari & Firefox). This degrades to a plain translucent
-  bar anywhere backdrop-filter isn't supported, via @supports below.
+  highlight, plus a cheap pointer-following highlight gradient. Chromium also
+  gets SVG feDisplacementMap refraction at the rim (.nav-refract, below).
+  This degrades to a plain translucent bar anywhere backdrop-filter isn't
+  supported, via @supports below.
 
   The glass surface lives on ::before (not directly on .navbar) so that
   backdrop-filter's containing-block side effect doesn't trap the mobile
@@ -195,9 +194,23 @@ body.portal-down.portal-fade::before{opacity:.9;}
   border-radius:inherit;
   background:radial-gradient(180px circle at var(--glow-x,50%) var(--glow-y,0%), var(--glass-shine), transparent 65%);
   opacity:0; transition:opacity .4s ease;
-  pointer-events:none; mix-blend-mode:overlay;
+  /* no mix-blend-mode: it stops ::before's backdrop-filter seeing the page */
+  pointer-events:none;
 }
 .v2 .navbar.glow-active::after{opacity:1;}
+/*
+  Edge refraction. Only Chromium draws an SVG filter in backdrop-filter, so
+  initNavRefraction (v2.js) adds .nav-refract there once the filter is built;
+  other browsers keep the blur above.
+*/
+.nav-refract .v2 .navbar::before,
+.nav-refract .v2 .navbar:hover::before,
+.nav-refract .v2 .navbar.scrolled::before{
+  background:color-mix(in srgb, var(--paper-card) 45%, transparent);
+  -webkit-backdrop-filter:var(--nav-refraction) blur(3px) saturate(170%);
+  backdrop-filter:var(--nav-refraction) blur(3px) saturate(170%);
+  box-shadow:inset 0 1px 1px var(--glass-highlight), inset 0 -1px 1px var(--glass-highlight), var(--glass-shadow);
+}
 @media (prefers-reduced-motion: reduce){
   .v2 .navbar::after{display:none;}
 }
