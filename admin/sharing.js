@@ -1,6 +1,7 @@
 // Dashboard tabs (dock on the left) and the Sharing tab, which manages the links
 // behind links.iamjerryhu.org. Loaded as a module to share the id logic with it.
 import { extractUrl, isValidUrl, linkKey, looksLikeUrl, shareId, shortLink } from '../assets/js/share-key.mjs?v=3';
+import { WORDS } from './words.js';
 
 const $ = (id) => document.getElementById(id);
 const form = $('share-form');
@@ -290,6 +291,22 @@ form.addEventListener('submit', async (event) => {
 $('share-cancel').addEventListener('click', async () => {
   if (!(await mayDiscard())) return;
   resetForm();
+  statusEl.textContent = '';
+});
+
+// ---------- generated code words ----------
+const pick = (n) => crypto.getRandomValues(new Uint32Array(1))[0] % n;
+
+$('share-generate').addEventListener('click', () => {
+  const taken = new Set(links.map((l) => l.id));
+  let word;
+  do {
+    const chosen = new Set();
+    const count = 2 + pick(2); // two or three
+    while (chosen.size < count) chosen.add(WORDS[pick(WORDS.length)]);
+    word = [...chosen].join('-');
+  } while (taken.has(shareId(word)));
+  fromInput.value = word;
   statusEl.textContent = '';
 });
 
