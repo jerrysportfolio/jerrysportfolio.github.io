@@ -1,0 +1,10 @@
+name = "link-hub"
+compatibility_date = "2026-10-01"
+account_id = "d82afd61e79c509eabb684649e0a58a2"
+routes = [{ pattern = "link.iamjerryhu.org", custom_domain = true }]
+
+[build]
+command = "cp ../assets/js/share-key.mjs public/match.mjs"
+
+[assets]
+directory = "./public"

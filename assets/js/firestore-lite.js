@@ -111,6 +111,25 @@ window.__firestoreLite = {
     return deleteDoc(doc(d, 'posts', slug));
   },
 
+  // ---------- share links (link.iamjerryhu.org). Writes and listing are
+  // admin-only per rules; `id` comes from share-key.mjs ----------
+  listShareLinks: function () {
+    var d = ensureDb();
+    if (!d) return Promise.reject(new Error('Firestore not configured'));
+    return getDocs(query(collection(d, 'shareLinks'), orderBy('createdAt', 'desc')))
+      .then(function (snap) { return snap.docs.map(function (s) { return Object.assign({ id: s.id }, s.data()); }); });
+  },
+  saveShareLink: function (id, data) {
+    var d = ensureDb();
+    if (!d || !id) return Promise.reject(new Error('Firestore not configured'));
+    return setDoc(doc(d, 'shareLinks', id), data);
+  },
+  deleteShareLink: function (id) {
+    var d = ensureDb();
+    if (!d || !id) return Promise.reject(new Error('Firestore not configured'));
+    return deleteDoc(doc(d, 'shareLinks', id));
+  },
+
   // ---------- site-wide page-view events (dashboard traffic charts) ----------
   // One doc per visit: {page, slug?, referrerHost, date: 'YYYY-MM-DD', createdAt,
   // country?, deviceType?, os?, durationSeconds?}. `page` is a page key

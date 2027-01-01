@@ -1,0 +1,44 @@
+// Turns a pasted post link into a stable key, so the share-sheet variants of one
+// post (x.com vs twitter.com, ?s=20, ?igsh=, mobile hosts...) all match.
+
+const TRACKING = /^(utm_.*|s|t|si|igsh|igshid|fbclid|gclid|ref|ref_src|ref_url|rcm|trk|share_id|context|feature)$/i;
+
+export function extractUrl(text) {
+  const found = String(text).match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)+[a-z]{2,}(?:\/[^\s<>"']*)?/i);
+  if (!found) return null;
+  try {
+    return new URL(/^https?:\/\//i.test(found[0]) ? found[0] : 'https://' + found[0]);
+  } catch {
+    return null;
+  }
+}
+
+export function linkKey(text) {
+  const url = extractUrl(text);
+  if (!url) return null;
+  const host = url.hostname.toLowerCase().replace(/^(www|mobile|m|old|new)\./, '');
+  const path = url.pathname.replace(/\/+$/, '');
+  let m;
+
+  if (/^(x|twitter|fxtwitter|vxtwitter)\.com$/.test(host) && (m = path.match(/\/status\/(\d+)/))) return 'x:' + m[1];
+  if (host === 'instagram.com' && (m = path.match(/\/(?:p|reel|reels|tv)\/([\w-]+)/))) return 'instagram:' + m[1];
+  if (host === 'linkedin.com' && (m = decodeURIComponent(path).match(/(?:activity|share|ugcPost)[-:](\d{15,})/i))) return 'linkedin:' + m[1];
+  if (host === 'reddit.com' && (m = path.match(/\/comments\/([a-z0-9]+)/i))) return 'reddit:' + m[1].toLowerCase();
+  if (host === 'redd.it' && (m = path.match(/^\/([a-z0-9]+)$/i))) return 'reddit:' + m[1].toLowerCase();
+  if (host === 'youtu.be' && (m = path.match(/^\/([\w-]+)/))) return 'youtube:' + m[1];
+  if (host === 'youtube.com') {
+    const id = url.searchParams.get('v') || (path.match(/^\/(?:shorts|live)\/([\w-]+)/) || [])[1];
+    if (id) return 'youtube:' + id;
+  }
+
+  const query = [...url.searchParams].filter(([k]) => !TRACKING.test(k)).sort();
+  return host + path + (query.length ? '?' + new URLSearchParams(query) : '');
+}
+
+// Database document id for a post link (base64url, so it never contains "/").
+export function shareId(text) {
+  const key = linkKey(text);
+  if (!key) return null;
+  const bytes = new TextEncoder().encode(key);
+  return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
