@@ -209,8 +209,17 @@ function render() {
     const item = el('li', 'admin-card share-item');
 
     const head = el('div', 'share-item-head');
-    const badge = el('span', 'share-badge', platform);
+    // a small logo beside the name; code words keep a plain # (drawn in CSS)
+    const badge = el('span', 'share-badge');
     badge.dataset.platform = platform;
+    if (platform !== 'Code word') {
+      const logo = el('img', 'share-logo');
+      logo.src = 'logos/' + platform.toLowerCase() + '.svg';
+      logo.alt = '';
+      logo.width = logo.height = 14;
+      badge.appendChild(logo);
+    }
+    badge.appendChild(el('span', null, platform));
     const actions = el('div', 'post-row-actions');
     for (const [label, cls, handler] of [['Edit', 'btn btn-sm', startEdit], ['Delete', 'btn btn-sm btn-danger', remove]]) {
       const button = el('button', cls, label);
