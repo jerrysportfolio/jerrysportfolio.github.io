@@ -73,13 +73,16 @@ document.addEventListener('DOMContentLoaded', function () {
     inputEl.value = '';
     if (stage === 'email') {
       promptEl.textContent = "jerry@iamjerryhu's email:";
-      inputEl.type = 'email';
+      // type="text", not "email": email fields don't let a script move the caret.
+      inputEl.type = 'text';
+      inputEl.inputMode = 'email';
       inputEl.autocomplete = 'username';
       inputEl.disabled = false;
       focusInput();
     } else if (stage === 'password') {
       promptEl.textContent = 'jerry@iamjerryhu\'s password:';
       inputEl.type = 'password';
+      inputEl.inputMode = 'text';
       inputEl.autocomplete = 'current-password';
       inputEl.disabled = false;
       focusInput();
@@ -90,7 +93,16 @@ document.addEventListener('DOMContentLoaded', function () {
 
   // Email is echoed as it's typed; password never is — stays fully hidden,
   // matching a real terminal password prompt rather than dot-masking.
+  // The field is invisible, so typing only ever appends. Some phone keyboards
+  // left the caret at the start, which entered everything backwards.
+  function caretToEnd() {
+    var end = inputEl.value.length;
+    if (inputEl.selectionStart !== end || inputEl.selectionEnd !== end) inputEl.setSelectionRange(end, end);
+  }
+  inputEl.addEventListener('focus', caretToEnd);
+
   inputEl.addEventListener('input', function () {
+    caretToEnd();
     if (stage === 'email') typedEl.textContent = inputEl.value;
   });
 
