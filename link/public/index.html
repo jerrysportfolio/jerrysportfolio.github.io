@@ -66,7 +66,7 @@
     </div>
 
     <script type="module">
-        import { extractUrl, shareId } from './match.mjs';
+        import { extractUrl, shareId, shortLink } from './match.mjs';
 
         // Public identifiers (same as the portfolio's firebase-config.js). The rules
         // allow looking up one link at a time; only the admin can list them.
@@ -77,7 +77,16 @@
         const input = document.getElementById('link-input');
         const status = document.getElementById('link-status');
 
-        async function findDestination(text) {
+        // Short links are swapped for the real post link; if that fails, match them as pasted.
+        async function expand(text) {
+            const short = shortLink(text);
+            if (!short) return text;
+            const res = await fetch('/resolve?url=' + encodeURIComponent(short)).catch(() => null);
+            return (res?.ok && (await res.json()).url) || text;
+        }
+
+        async function findDestination(pasted) {
+            const text = await expand(pasted);
             const id = shareId(text);
             if (!id) return null;
             const res = await fetch(DB + id + '?key=' + API_KEY, { cache: 'no-store' });

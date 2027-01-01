@@ -10,5 +10,6 @@ They are stored in Firestore (`shareLinks`); post links are turned into ids by
 Redeploy (`npx wrangler deploy` in this folder) only after changing the page or
 `share-key.mjs`. If you change how ids are made, saved links must be re-added.
 
-LinkedIn can give one post different IDs, and short links (`reddit.com/r/.../s/...`,
-`lnkd.in/...`) match only exactly, so add those variants as extra links.
+Short links (`reddit.com/r/.../s/...`, `lnkd.in/...`) are followed to the real
+post by `worker.js`. LinkedIn can give one post different IDs; if one doesn't
+match, add it as an extra link.

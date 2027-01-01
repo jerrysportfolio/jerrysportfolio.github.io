@@ -13,6 +13,18 @@ export function extractUrl(text) {
   }
 }
 
+// Share-sheet short links that don't contain the post id; the link hub's server
+// follows them to the real post (link/worker.js). Returns the clean URL or null.
+export function shortLink(text) {
+  const url = extractUrl(text);
+  if (!url) return null;
+  const host = url.hostname.toLowerCase().replace(/^www\./, '');
+  const path = url.pathname.replace(/\/+$/, '');
+  if (host === 'reddit.com' && /^\/(r|u|user)\/[\w-]+\/s\/\w+$/.test(path)) return 'https://www.reddit.com' + path;
+  if (host === 'lnkd.in' && /^(\/p)?\/[\w-]+$/.test(path)) return 'https://lnkd.in' + path;
+  return null;
+}
+
 export function linkKey(text) {
   const url = extractUrl(text);
   if (!url) return null;
