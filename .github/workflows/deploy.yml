@@ -41,7 +41,7 @@ jobs:
           done
 
       # Kept in the repo but not published. Remove ./yuko to put /yuko back online.
-      # ./link is deployed separately to link.iamjerryhu.org (see link/README.md).
+      # ./link is deployed separately to links.iamjerryhu.org (see link/README.md).
       - name: Exclude unpublished pages
         run: rm -rf ./yuko ./link
 

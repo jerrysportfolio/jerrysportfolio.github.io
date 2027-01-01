@@ -2,7 +2,11 @@ name = "link-hub"
 main = "worker.js"
 compatibility_date = "2026-10-01"
 account_id = "d82afd61e79c509eabb684649e0a58a2"
-routes = [{ pattern = "link.iamjerryhu.org", custom_domain = true }]
+# links. is the address to share; link. stays so earlier posts keep working.
+routes = [
+  { pattern = "links.iamjerryhu.org", custom_domain = true },
+  { pattern = "link.iamjerryhu.org", custom_domain = true },
+]
 
 [build]
 command = "cp ../assets/js/share-key.mjs public/match.mjs && cp ../assets/js/markdown.js public/markdown.js"

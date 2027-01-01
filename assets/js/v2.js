@@ -1682,14 +1682,29 @@
     if (lb && !lb.hidden) return;
 
     e.preventDefault();
+    openSignIn();
+  });
+
+  // Also reached by tapping the footer's copyright line (the way in on phones).
+  function openSignIn() {
+    if (navigating) return;
     navigating = true;
     document.body.classList.add('portal-down');
     setTimeout(function () { document.body.classList.add('portal-fade'); }, 120);
     setTimeout(function () { location.href = 'admin/index.html'; }, 520);
+  }
+
+  // Coming Back from the sign-in page can restore this one mid-transition.
+  window.addEventListener('pageshow', function (e) {
+    if (!e.persisted || !document.body.classList.contains('portal-down')) return;
+    document.body.classList.remove('portal-down', 'portal-fade');
+    navigating = false;
   });
 
   document.addEventListener('DOMContentLoaded', function () {
     document.getElementById('v2-year').textContent = new Date().getFullYear();
+    // On the element itself: iOS Safari drops delegated clicks from plain text.
+    document.getElementById('v2-year').parentElement.addEventListener('click', openSignIn);
     initFirebase();
     logPageView(activePageKey, location.pathname);
     // Firestore event feeding the dashboard's traffic charts — skipped on

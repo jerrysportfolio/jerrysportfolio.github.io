@@ -1,4 +1,6 @@
-# link.iamjerryhu.org
+# links.iamjerryhu.org
+
+`link.iamjerryhu.org` serves the same page.
 
 Visitors paste the link of the post they came from and get redirected. Served by a
 Cloudflare Worker; not part of the GitHub Pages site.

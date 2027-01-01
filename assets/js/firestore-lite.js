@@ -111,7 +111,7 @@ window.__firestoreLite = {
     return deleteDoc(doc(d, 'posts', slug));
   },
 
-  // ---------- share links (link.iamjerryhu.org). Writes and listing are
+  // ---------- share links (links.iamjerryhu.org). Writes and listing are
   // admin-only per rules; `id` comes from share-key.mjs ----------
   listShareLinks: function () {
     var d = ensureDb();

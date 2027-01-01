@@ -1,5 +1,5 @@
 // Dashboard tabs (dock on the left) and the Sharing tab, which manages the links
-// behind link.iamjerryhu.org. Loaded as a module to share the id logic with it.
+// behind links.iamjerryhu.org. Loaded as a module to share the id logic with it.
 import { extractUrl, isValidUrl, linkKey, looksLikeUrl, shareId, shortLink } from '../assets/js/share-key.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
@@ -263,7 +263,7 @@ form.addEventListener('submit', async (event) => {
     // Save the real post link, so every visitor's copy of it matches.
     if (shortLink(data.from)) {
       statusEl.textContent = 'Opening the short link…';
-      data.from = await fetch('https://link.iamjerryhu.org/resolve?url=' + encodeURIComponent(shortLink(data.from)))
+      data.from = await fetch('https://links.iamjerryhu.org/resolve?url=' + encodeURIComponent(shortLink(data.from)))
         .then((r) => r.json()).then((d) => d.url).catch(() => null);
       if (!data.from) { statusEl.textContent = "Couldn't open that short link. Paste the full post link instead."; return; }
     }
@@ -294,8 +294,8 @@ $('share-cancel').addEventListener('click', async () => {
 });
 
 $('share-copy').addEventListener('click', () => {
-  navigator.clipboard.writeText('https://link.iamjerryhu.org').then(
-    () => { statusEl.textContent = 'Copied https://link.iamjerryhu.org'; },
+  navigator.clipboard.writeText('https://links.iamjerryhu.org').then(
+    () => { statusEl.textContent = 'Copied https://links.iamjerryhu.org'; },
     () => { statusEl.textContent = "Couldn't copy."; });
 });
 
