@@ -8,7 +8,7 @@ const form = $('share-form');
 const fromInput = $('share-from');
 const toInput = $('share-to');
 const statusEl = $('share-status');
-const tbody = $('share-table-body');
+const listEl = $('share-list');
 const labelMenu = $('share-label-menu');
 const labelTrigger = $('share-label-trigger');
 const labelPanel = $('share-label-panel');
@@ -109,7 +109,9 @@ function renderOptions() {
     const on = !o.isNew && picked.includes(o.value);
     li.setAttribute('role', 'option');
     li.setAttribute('aria-selected', String(on));
-    li.textContent = o.text;
+    const box = el('span', o.isNew ? 'share-check share-check-new' : 'share-check');
+    box.setAttribute('aria-hidden', 'true');
+    li.append(box, el('span', 'share-option-text', o.text));
     li.dataset.value = o.value;
     li.classList.toggle('active', on);
     li.addEventListener('click', (e) => { e.stopPropagation(); toggle(o.value); });
@@ -162,25 +164,34 @@ function platformOf(url) {
   return PLATFORMS[key.split(':')[0]] || 'Other';
 }
 
-function cell(text, href, className) {
-  const td = document.createElement('td');
-  if (className) td.className = className;
-  if (href && /^https?:\/\//i.test(href)) {
-    const a = document.createElement('a');
-    a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer';
-    a.textContent = text; a.title = href;
-    td.appendChild(a);
-  } else {
-    td.textContent = text;
-  }
-  return td;
-}
-
 const short = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
-function emptyRow(message) {
-  tbody.innerHTML = '<tr><td colspan="5" class="empty-state"></td></tr>';
-  tbody.querySelector('td').textContent = message;
+function emptyRow(text) {
+  const li = el('li', 'share-empty', text);
+  listEl.replaceChildren(li);
+}
+
+function el(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text != null) node.textContent = text;
+  return node;
+}
+
+function anchor(url) {
+  if (!/^https?:\/\//i.test(url)) return el('span', null, url);
+  const a = el('a', null, short(url));
+  a.href = url; a.target = '_blank'; a.rel = 'noopener noreferrer'; a.title = url;
+  return a;
+}
+
+// A captioned line: "Goes to  example.com".
+function field(caption, ...values) {
+  const row = el('div', 'share-field');
+  const body = el('div', 'share-value');
+  body.append(...values);
+  row.append(el('span', 'share-caption', caption), body);
+  return row;
 }
 
 function render() {
@@ -192,26 +203,33 @@ function render() {
     .filter((l) => !filter || labelsOf(l).includes(filter))
     .sort((a, b) => (!key(a) - !key(b)) || key(a).localeCompare(key(b)) ||
       String(b.createdAt).localeCompare(String(a.createdAt)));
-  tbody.replaceChildren(...shown.map((link) => {
-    const tr = document.createElement('tr');
-    const actions = document.createElement('td');
-    const wrap = document.createElement('div');
-    wrap.className = 'post-row-actions';
-    for (const [label, cls, handler] of [['Edit', 'btn btn-sm', startEdit], ['Delete', 'btn btn-sm btn-danger', remove]]) {
-      const button = document.createElement('button');
-      button.type = 'button'; button.className = cls; button.textContent = label;
-      button.addEventListener('click', () => handler(link));
-      wrap.appendChild(button);
-    }
-    actions.appendChild(wrap);
+  listEl.replaceChildren(...shown.map((link) => {
     const isUrl = looksLikeUrl(link.from);
-    tr.append(
-      cell(platformOf(link.from)),
-      cell(isUrl ? short(link.from) : link.from, isUrl ? link.from : null, 'post-title-cell'),
-      link.type === 'markdown' ? cell('Markdown page') : cell(short(link.to), link.to),
-      cell(labelsOf(link).join(', ') || '—', null, 'share-labels-cell'),
-      actions);
-    return tr;
+    const platform = platformOf(link.from);
+    const item = el('li', 'admin-card share-item');
+
+    const head = el('div', 'share-item-head');
+    const badge = el('span', 'share-badge', platform);
+    badge.dataset.platform = platform;
+    const actions = el('div', 'post-row-actions');
+    for (const [label, cls, handler] of [['Edit', 'btn btn-sm', startEdit], ['Delete', 'btn btn-sm btn-danger', remove]]) {
+      const button = el('button', cls, label);
+      button.type = 'button';
+      button.addEventListener('click', () => handler(link));
+      actions.appendChild(button);
+    }
+    head.append(badge, actions);
+
+    const source = isUrl ? el('div', 'share-source') : el('div', 'share-source share-word', link.from);
+    if (isUrl) source.appendChild(anchor(link.from));
+
+    const names = labelsOf(link);
+    item.append(
+      head,
+      source,
+      field('Goes to', link.type === 'markdown' ? el('span', 'share-chip', 'Markdown page') : anchor(link.to)),
+      field('Labels', ...(names.length ? names.map((n) => el('span', 'share-chip', n)) : [el('span', 'share-none', 'None')])));
+    return item;
   }));
 }
 
