@@ -1,6 +1,6 @@
 // Dashboard tabs (dock on the left) and the Sharing tab, which manages the links
 // behind link.iamjerryhu.org. Loaded as a module to share the id logic with it.
-import { extractUrl, linkKey, shareId, shortLink } from '../assets/js/share-key.mjs';
+import { extractUrl, isValidUrl, linkKey, looksLikeUrl, shareId, shortLink } from '../assets/js/share-key.mjs?v=3';
 
 const $ = (id) => document.getElementById(id);
 const form = $('share-form');
@@ -8,10 +8,16 @@ const fromInput = $('share-from');
 const toInput = $('share-to');
 const statusEl = $('share-status');
 const tbody = $('share-table-body');
+const labelInput = $('share-label');
+const labelMenu = $('share-label-menu');
+const filterEl = $('share-filter');
 const PLATFORMS = { x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', reddit: 'Reddit', youtube: 'YouTube' };
 
 let links = [];
 let editing = null;
+let type = 'link';
+let filter = null; // label being shown, or null for all
+let dirty = false; // unsaved changes to a Markdown page
 let blogDrawnHidden = location.hash === '#sharing';
 
 // ---------- tabs ----------
@@ -30,8 +36,90 @@ function showView() {
 window.addEventListener('hashchange', showView);
 showView();
 
+// ---------- editor ----------
+const editor = window.createMarkdownEditor({
+  textarea: $('share-markdown'),
+  preview: $('share-preview'),
+  toolbar: $('share-toolbar'),
+  imageList: $('share-image-list'),
+  fileInput: $('share-file-input'),
+  uploadBtn: $('share-upload-btn'),
+  urlBtn: $('share-url-btn'),
+  onChange: () => { dirty = true; },
+  onStatus: (text) => { statusEl.textContent = text; }
+});
+window.addEventListener('beforeunload', (e) => {
+  if (!dirty) return;
+  e.preventDefault();
+  e.returnValue = '';
+});
+const mayDiscard = async () => !dirty || window.glassConfirm('Discard your unsaved Markdown?', { okLabel: 'Discard', danger: true });
+
+function setType(next) {
+  type = next;
+  document.querySelectorAll('#share-type .pill').forEach((b) => {
+    b.classList.toggle('active', b.dataset.type === type);
+    b.setAttribute('aria-pressed', String(b.dataset.type === type));
+  });
+  $('share-link-pane').hidden = type !== 'link';
+  $('share-markdown-pane').hidden = type !== 'markdown';
+}
+document.querySelectorAll('#share-type .pill').forEach((b) => b.addEventListener('click', () => setType(b.dataset.type)));
+
+// ---------- labels ----------
+const labels = () => [...new Set(links.map((l) => l.label).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+const sameLabel = (a, b) => a.toLowerCase() === b.toLowerCase();
+
+function closeMenu() { labelMenu.hidden = true; }
+
+function openMenu() {
+  const typed = labelInput.value.trim();
+  const exact = labels().some((l) => sameLabel(l, typed));
+  const options = labels()
+    .filter((l) => exact || l.toLowerCase().includes(typed.toLowerCase()))
+    .map((l) => ({ text: l, value: l }));
+  if (typed && !exact) options.push({ text: 'Create "' + typed + '"', value: typed });
+  labelMenu.replaceChildren(...options.map((o) => {
+    const li = document.createElement('li');
+    li.textContent = o.text;
+    li.dataset.value = o.value;
+    // mousedown, so the choice lands before the input loses focus
+    li.addEventListener('mousedown', (e) => { e.preventDefault(); labelInput.value = o.value; closeMenu(); });
+    return li;
+  }));
+  labelMenu.hidden = !options.length;
+}
+labelInput.addEventListener('focus', openMenu);
+labelInput.addEventListener('click', openMenu);
+labelInput.addEventListener('input', openMenu);
+labelInput.addEventListener('blur', closeMenu);
+labelInput.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeMenu();
+  if (e.key !== 'Enter') return;
+  e.preventDefault(); // Enter picks the label rather than saving the form
+  const first = labelMenu.querySelector('li');
+  if (!labelMenu.hidden && first) labelInput.value = first.dataset.value;
+  closeMenu();
+});
+
+function renderFilter() {
+  const all = labels();
+  if (filter && !all.includes(filter)) filter = null;
+  filterEl.hidden = !all.length;
+  filterEl.replaceChildren(...[null, ...all].map((label) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'pill' + (label === filter ? ' active' : '');
+    button.setAttribute('aria-pressed', String(label === filter));
+    button.textContent = label || 'All';
+    button.addEventListener('click', () => { filter = label; render(); });
+    return button;
+  }));
+}
+
 // ---------- list ----------
 function platformOf(url) {
+  if (!looksLikeUrl(url)) return 'Code word';
   const key = linkKey(url) || '';
   return PLATFORMS[key.split(':')[0]] || 'Other';
 }
@@ -53,13 +141,19 @@ function cell(text, href, className) {
 const short = (url) => url.replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 function emptyRow(message) {
-  tbody.innerHTML = '<tr><td colspan="4" class="empty-state"></td></tr>';
+  tbody.innerHTML = '<tr><td colspan="5" class="empty-state"></td></tr>';
   tbody.querySelector('td').textContent = message;
 }
 
 function render() {
+  renderFilter();
   if (!links.length) return emptyRow('No links yet. Add your first one above.');
-  tbody.replaceChildren(...links.map((link) => {
+  // by label (unlabelled last), newest first within one
+  const shown = links
+    .filter((l) => !filter || l.label === filter)
+    .sort((a, b) => (!a.label - !b.label) || (a.label || '').localeCompare(b.label || '') ||
+      String(b.createdAt).localeCompare(String(a.createdAt)));
+  tbody.replaceChildren(...shown.map((link) => {
     const tr = document.createElement('tr');
     const actions = document.createElement('td');
     const wrap = document.createElement('div');
@@ -71,7 +165,13 @@ function render() {
       wrap.appendChild(button);
     }
     actions.appendChild(wrap);
-    tr.append(cell(platformOf(link.from)), cell(short(link.from), link.from, 'post-title-cell'), cell(short(link.to), link.to), actions);
+    const isUrl = looksLikeUrl(link.from);
+    tr.append(
+      cell(platformOf(link.from)),
+      cell(isUrl ? short(link.from) : link.from, isUrl ? link.from : null, 'post-title-cell'),
+      link.type === 'markdown' ? cell('Markdown page') : cell(short(link.to), link.to),
+      cell(link.label || '—'),
+      actions);
     return tr;
   }));
 }
@@ -87,32 +187,41 @@ async function load() {
 
 // ---------- add / edit / delete ----------
 function normalise(value) {
-  const url = extractUrl(value);
+  const url = isValidUrl(value) ? extractUrl(value) : null;
   return url ? url.href : null;
 }
 
 function resetForm() {
   editing = null;
   form.reset();
+  editor.load('', []);
+  setType('link');
+  dirty = false;
   $('share-form-title').textContent = 'New link';
-  $('share-submit').textContent = '+ Add link';
+  $('share-submit').textContent = '+ Add';
   $('share-cancel').hidden = true;
 }
 
-function startEdit(link) {
+async function startEdit(link) {
+  if (!(await mayDiscard())) return;
+  resetForm();
   editing = link;
   fromInput.value = link.from;
-  toInput.value = link.to;
+  toInput.value = link.to || '';
+  labelInput.value = link.label || '';
+  editor.load(link.markdown, link.images);
+  setType(link.type || 'link');
   statusEl.textContent = '';
   $('share-form-title').textContent = 'Edit link';
-  $('share-submit').textContent = 'Save link';
+  $('share-submit').textContent = 'Save';
   $('share-cancel').hidden = false;
-  form.scrollIntoView({ block: 'nearest' });
-  toInput.focus();
+  form.scrollIntoView({ block: 'start', behavior: 'smooth' });
 }
 
+const name = (from) => (looksLikeUrl(from) ? short(from) : '"' + from + '"');
+
 async function remove(link) {
-  const ok = await window.glassConfirm('Delete the link for ' + short(link.from) + '?', { okLabel: 'Delete', danger: true });
+  const ok = await window.glassConfirm('Delete ' + name(link.from) + '?', { okLabel: 'Delete', danger: true });
   if (!ok) return;
   try {
     await window.__firestoreLite.deleteShareLink(link.id);
@@ -126,34 +235,50 @@ async function remove(link) {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  let from = normalise(fromInput.value);
-  // The destination must be one whole address, not text with a link somewhere in it.
-  const rawTo = toInput.value.trim();
-  const to = /\s/.test(rawTo) ? null : normalise(rawTo);
-  if (!from) { statusEl.textContent = 'Paste the whole link of your post.'; return; }
-  if (!to) { statusEl.textContent = 'Enter the address to send visitors to.'; return; }
-
-  // Save the real post link, so every visitor's copy of it matches.
-  if (shortLink(from)) {
-    statusEl.textContent = 'Opening the short link…';
-    from = await fetch('https://link.iamjerryhu.org/resolve?url=' + encodeURIComponent(shortLink(from)))
-      .then((r) => r.json()).then((d) => d.url).catch(() => null);
-    if (!from) { statusEl.textContent = "Couldn't open that short link. Paste the full post link instead."; return; }
-  }
-
-  const id = shareId(from);
-  const clash = links.find((l) => l.id === id && (!editing || editing.id !== id));
-  if (clash && !(await window.glassConfirm('That post already sends visitors to ' + short(clash.to) + '. Replace it?', { okLabel: 'Replace' }))) return;
-
   const submit = $('share-submit');
+  if (submit.disabled) return;
+
+  let from = fromInput.value.trim();
+  if (looksLikeUrl(from)) from = normalise(from);
+  else if (!shareId(from)) from = '';
+  if (from === null) { statusEl.textContent = 'Invalid URL'; return; }
+  if (!from) { statusEl.textContent = 'Enter a post link or a code word.'; return; }
+
+  const data = { from, type };
+  if (type === 'markdown') {
+    if (!editor.getValue().trim()) { statusEl.textContent = 'Write something for the page.'; return; }
+    data.markdown = editor.getValue();
+    data.images = editor.getImages();
+  } else {
+    // The destination must be one whole address, not text with a link somewhere in it.
+    const rawTo = toInput.value.trim();
+    data.to = /\s/.test(rawTo) ? null : normalise(rawTo);
+    if (!data.to) { statusEl.textContent = 'Enter the address to send visitors to.'; return; }
+  }
+  const label = labelInput.value.trim();
+  if (label) data.label = labels().find((l) => sameLabel(l, label)) || label;
+
   submit.disabled = true;
-  statusEl.textContent = 'Saving…';
   try {
+    // Save the real post link, so every visitor's copy of it matches.
+    if (shortLink(data.from)) {
+      statusEl.textContent = 'Opening the short link…';
+      data.from = await fetch('https://link.iamjerryhu.org/resolve?url=' + encodeURIComponent(shortLink(data.from)))
+        .then((r) => r.json()).then((d) => d.url).catch(() => null);
+      if (!data.from) { statusEl.textContent = "Couldn't open that short link. Paste the full post link instead."; return; }
+    }
+
+    const id = shareId(data.from);
+    const clash = links.find((l) => l.id === id && (!editing || editing.id !== id));
+    if (clash && !(await window.glassConfirm(name(clash.from) + ' is already in your list. Replace it?', { okLabel: 'Replace' }))) return;
+
+    statusEl.textContent = 'Saving…';
     const previous = editing;
-    await window.__firestoreLite.saveShareLink(id, { from, to, createdAt: previous ? previous.createdAt : new Date().toISOString() });
+    data.createdAt = previous ? previous.createdAt : new Date().toISOString();
+    await window.__firestoreLite.saveShareLink(id, data);
     if (previous && previous.id !== id) await window.__firestoreLite.deleteShareLink(previous.id);
     resetForm();
-    statusEl.textContent = 'Saved. It works on link.iamjerryhu.org now.';
+    statusEl.textContent = 'Saved.';
     await load();
   } catch (e) {
     statusEl.textContent = "Couldn't save. Check you're still signed in and try again.";
@@ -162,7 +287,11 @@ form.addEventListener('submit', async (event) => {
   }
 });
 
-$('share-cancel').addEventListener('click', () => { resetForm(); statusEl.textContent = ''; });
+$('share-cancel').addEventListener('click', async () => {
+  if (!(await mayDiscard())) return;
+  resetForm();
+  statusEl.textContent = '';
+});
 
 $('share-copy').addEventListener('click', () => {
   navigator.clipboard.writeText('https://link.iamjerryhu.org').then(

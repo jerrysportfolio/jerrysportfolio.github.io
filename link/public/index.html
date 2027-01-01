@@ -34,6 +34,10 @@
         }
         .v2 .link-form input:focus { outline: none; border-color: var(--accent); }
         .v2 .link-form button { font-family: inherit; color: var(--ink); background: none; cursor: pointer; padding: 11px 24px; }
+        body.v2.reading { display: block; }
+        .v2 main[hidden] { display: none; }
+        .v2 .link-page { padding-top: 40px; }
+        .v2 .link-page .post-gallery img { opacity: 1; }
         .v2 .link-status { min-height: 1.55em; margin: 14px 4px 0; font-size: .9rem; color: var(--ink-soft); }
         @media (max-width: 560px) {
             .v2 .link-card { padding: 24px; }
@@ -52,10 +56,10 @@
                 <span class="eyebrow">Where did you come from?</span>
                 <h1 class="page-title">Paste the post link</h1>
                 <p class="page-sub">Copy the link of the post you saw on X, Reddit, LinkedIn or Instagram, paste it
-                    here, and I'll take you to what it was about.</p>
+                    here, and I'll take you to what it was about. Got a code word? Type that instead.</p>
                 <form class="link-form" id="link-form" novalidate>
-                    <input id="link-input" type="url" inputmode="url" autocomplete="off" autocapitalize="off"
-                        spellcheck="false" placeholder="https://x.com/…/status/…" aria-label="Post link">
+                    <input id="link-input" type="text" autocomplete="off" autocapitalize="off" spellcheck="false"
+                        maxlength="500" placeholder="https://x.com/…/status/… or code word" aria-label="Post link or code word">
                     <button class="contact-link" type="submit">Take me there</button>
                 </form>
                 <p class="link-status" id="link-status" role="status"></p>
@@ -63,16 +67,28 @@
             </div>
         </main>
 
+        <main class="post-wrap page-content link-page" id="link-page" hidden>
+            <a class="back-link" href="./" id="link-back">← Back</a>
+            <article class="markdown-body" id="link-body"></article>
+            <div class="post-gallery" id="link-gallery"></div>
+        </main>
+
     </div>
 
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked-footnote@1.4.0/dist/index.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script src="./markdown.js"></script>
+
     <script type="module">
-        import { extractUrl, shareId, shortLink } from './match.mjs';
+        import { isValidUrl, looksLikeUrl, shareId, shortLink } from './match.mjs';
 
         // Public identifiers (same as the portfolio's firebase-config.js). The rules
         // allow looking up one link at a time; only the admin can list them.
         const DB = 'https://firestore.googleapis.com/v1/projects/personalwebsite-24508/databases/(default)/documents/shareLinks/';
         const API_KEY = 'AIzaSyA32ZIt65nwDCe5BLZUfs0VFcjtAWU7IWc';
 
+        const SITE = 'https://portfolio.iamjerryhu.org/'; // relative paths in pages resolve here
         const form = document.getElementById('link-form');
         const input = document.getElementById('link-input');
         const status = document.getElementById('link-status');
@@ -85,39 +101,90 @@
             return (res?.ok && (await res.json()).url) || text;
         }
 
-        async function findDestination(pasted) {
-            const text = await expand(pasted);
-            const id = shareId(text);
+        // Returns { to } for a redirect, { markdown, images } for a page, or null.
+        async function lookUp(entered) {
+            const id = shareId(await expand(entered));
             if (!id) return null;
             const res = await fetch(DB + id + '?key=' + API_KEY, { cache: 'no-store' });
             if (res.status === 404) return null;
             if (!res.ok) throw new Error(res.status);
-            const to = (await res.json()).fields?.to?.stringValue;
-            return /^https?:\/\//i.test(to || '') ? to : null;
+            const f = (await res.json()).fields || {};
+            if (f.type?.stringValue === 'markdown') {
+                return {
+                    markdown: f.markdown?.stringValue || '',
+                    images: (f.images?.arrayValue?.values || []).map((v) => v.stringValue)
+                };
+            }
+            const to = f.to?.stringValue || '';
+            return /^https?:\/\//i.test(to) ? { to } : null;
         }
 
+        const dialog = document.querySelector('main:not(.link-page)');
+        const page = document.getElementById('link-page');
+
+        function absolute(value) {
+            try { return new URL(value, SITE).href; } catch { return value; }
+        }
+
+        function showPage({ markdown, images }) {
+            const holder = document.createElement('template');
+            holder.innerHTML = window.renderPostMarkdown(markdown);
+            holder.content.querySelectorAll('img[src]').forEach((el) => el.setAttribute('src', absolute(el.getAttribute('src'))));
+            holder.content.querySelectorAll('a[href]:not([href^="#"])').forEach((el) => el.setAttribute('href', absolute(el.getAttribute('href'))));
+            document.getElementById('link-body').replaceChildren(holder.content);
+            document.getElementById('link-gallery').replaceChildren(...images.map((src) => {
+                const a = document.createElement('a');
+                a.href = absolute(src); a.target = '_blank'; a.rel = 'noopener noreferrer';
+                const img = document.createElement('img');
+                img.src = a.href; img.alt = '';
+                a.appendChild(img);
+                return a;
+            }));
+            dialog.hidden = true;
+            page.hidden = false;
+            document.body.classList.add('reading');
+            window.scrollTo(0, 0);
+        }
+
+        function showDialog() {
+            page.hidden = true;
+            dialog.hidden = false;
+            document.body.classList.remove('reading');
+            document.getElementById('link-body').replaceChildren(); // stops any embedded video
+            status.textContent = '';
+        }
+
+        let busy = false;
         async function go() {
-            if (!extractUrl(input.value)) {
-                status.textContent = "That doesn't look like a link. Paste the whole post URL.";
+            const entered = input.value.trim();
+            if (!entered || busy) return;
+            if (looksLikeUrl(entered) && !isValidUrl(entered)) {
+                status.textContent = 'Invalid URL';
                 return;
             }
-            status.textContent = 'Looking…';
+            busy = true;
+            status.textContent = '…';
             try {
-                const to = await findDestination(input.value);
-                if (!to) {
-                    status.textContent = "I don't have that post yet. Check that you copied the post's own link.";
-                    return;
+                const found = await lookUp(entered);
+                if (!found) status.textContent = 'No match';
+                else if (found.to) location.assign(found.to);
+                else {
+                    history.pushState({ page: true }, '');
+                    showPage(found);
                 }
-                status.textContent = 'Taking you there…';
-                location.assign(to);
             } catch {
-                status.textContent = "Couldn't check that link. Try again in a moment.";
+                status.textContent = 'Try again';
             }
+            busy = false;
         }
 
         form.addEventListener('submit', (e) => { e.preventDefault(); go(); });
-        input.addEventListener('paste', () => setTimeout(go, 0));
+        // Only links go on paste; code words wait for Go or Enter.
+        input.addEventListener('paste', () => setTimeout(() => { if (looksLikeUrl(input.value)) go(); }, 0));
         input.addEventListener('input', () => { status.textContent = ''; });
+        document.getElementById('link-back').addEventListener('click', (e) => { e.preventDefault(); history.back(); });
+        window.addEventListener('popstate', showDialog);
+        window.addEventListener('pageshow', () => { busy = false; if (page.hidden) status.textContent = ''; });
     </script>
 </body>
 

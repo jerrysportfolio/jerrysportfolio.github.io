@@ -5,7 +5,7 @@ account_id = "d82afd61e79c509eabb684649e0a58a2"
 routes = [{ pattern = "link.iamjerryhu.org", custom_domain = true }]
 
 [build]
-command = "cp ../assets/js/share-key.mjs public/match.mjs"
+command = "cp ../assets/js/share-key.mjs public/match.mjs && cp ../assets/js/markdown.js public/markdown.js"
 
 [assets]
 directory = "./public"

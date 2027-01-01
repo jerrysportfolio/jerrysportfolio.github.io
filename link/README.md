@@ -3,6 +3,10 @@
 Visitors paste the link of the post they came from and get redirected. Served by a
 Cloudflare Worker; not part of the GitHub Pages site.
 
+Entries are a post link or a code word, and either redirect or show a Markdown
+page. Anyone who guesses a code word sees its target, so don't put private
+things there.
+
 Manage links in the site's admin dashboard, Sharing tab. Changes apply right away.
 They are stored in Firestore (`shareLinks`); post links are turned into ids by
 `assets/js/share-key.mjs`.

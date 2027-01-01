@@ -14,7 +14,7 @@
         href="https://fonts.googleapis.com/css2?family=Newsreader:ital,wght@0,400;0,500;0,600;0,700;1,400&family=Source+Serif+4:ital,wght@0,400;1,400&family=Hanken+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&display=swap"
         rel="stylesheet">
     <link rel="stylesheet" href="../assets/css/v2.css">
-    <link rel="stylesheet" href="admin.css?v=2">
+    <link rel="stylesheet" href="admin.css?v=3">
 </head>
 
 <body class="v2 admin-body">
@@ -138,33 +138,80 @@
             <form class="admin-card share-form" id="share-form" novalidate>
                 <div class="chart-title" id="share-form-title">New link</div>
                 <div class="share-row">
-                    <input type="url" id="share-from" placeholder="Paste your post link…" aria-label="Post link" autocomplete="off">
+                    <input type="text" id="share-from" placeholder="Post link or code word" aria-label="Post link or code word" autocomplete="off" maxlength="500">
                 </div>
-                <div class="share-row">
+                <div class="share-row share-options">
+                    <div class="pill-group" id="share-type" role="group" aria-label="What it opens">
+                        <button type="button" class="pill active" data-type="link" aria-pressed="true">Link</button>
+                        <button type="button" class="pill" data-type="markdown" aria-pressed="false">Markdown</button>
+                    </div>
+                    <div class="share-label">
+                        <input type="text" id="share-label" placeholder="Label" aria-label="Label" autocomplete="off" maxlength="40">
+                        <ul class="glass-select-menu" id="share-label-menu" hidden></ul>
+                    </div>
+                </div>
+                <div class="share-row" id="share-link-pane">
                     <input type="url" id="share-to" placeholder="Send visitors to…" aria-label="Destination" autocomplete="off">
+                </div>
+                <div id="share-markdown-pane" hidden>
+                    <div class="share-images">
+                        <div class="image-list" id="share-image-list"></div>
+                        <button type="button" class="btn btn-sm" id="share-upload-btn">+ Upload image</button>
+                        <button type="button" class="btn btn-sm" id="share-url-btn">+ Add by URL</button>
+                        <input type="file" id="share-file-input" accept="image/*" hidden>
+                    </div>
+                    <div class="editor-toolbar" id="share-toolbar">
+            <button type="button" class="toolbar-btn" data-cmd="bold" title="Bold"><b>B</b></button>
+            <button type="button" class="toolbar-btn" data-cmd="italic" title="Italic"><i>I</i></button>
+            <button type="button" class="toolbar-btn" data-cmd="underline" title="Underline"><u>U</u></button>
+            <button type="button" class="toolbar-btn" data-cmd="strike" title="Strikethrough"><s>S</s></button>
+            <button type="button" class="toolbar-btn" data-cmd="quote" title="Quote / indent">"</button>
+            <button type="button" class="toolbar-btn" data-cmd="callout" title="Callout">◆</button>
+            <button type="button" class="toolbar-btn" data-cmd="link" title="Hyperlink">🔗</button>
+            <button type="button" class="toolbar-btn" data-cmd="code" title="Inline code">&lt;/&gt;</button>
+            <button type="button" class="toolbar-btn" data-cmd="codeblock" title="Code block">{ }</button>
+            <button type="button" class="toolbar-btn" data-cmd="footnote" title="Footnote">[^1]</button>
+            <button type="button" class="toolbar-btn" data-cmd="youtube" title="YouTube video">▶</button>
+            <button type="button" class="toolbar-btn" data-cmd="linkedin" title="LinkedIn post">in</button>
+            <button type="button" class="toolbar-btn" data-cmd="toolbar-image" title="Insert image">🖼</button>
+        </div>
+                    <div class="editor-grid">
+                        <textarea id="share-markdown" class="editor-textarea" placeholder="Write the page in Markdown…" aria-label="Page in Markdown"></textarea>
+                        <article class="editor-preview markdown-body" id="share-preview"></article>
+                    </div>
+                </div>
+                <div class="share-row share-actions">
                     <button type="button" class="btn" id="share-cancel" hidden>Cancel</button>
-                    <button type="submit" class="btn btn-primary" id="share-submit">+ Add link</button>
+                    <button type="submit" class="btn btn-primary" id="share-submit">+ Add</button>
                 </div>
                 <p class="share-status" id="share-status" role="status"></p>
             </form>
 
+            <div class="pill-group share-filter" id="share-filter" role="group" aria-label="Filter by label" hidden></div>
+
             <div class="admin-card share-table-wrap">
                 <table class="post-table share-table">
-                    <colgroup><col style="width:13%"><col style="width:31%"><col style="width:33%"><col style="width:23%"></colgroup>
-                    <thead><tr><th>Platform</th><th>Post</th><th>Sends visitors to</th><th></th></tr></thead>
-                    <tbody id="share-table-body"><tr><td colspan="4" class="empty-state">Loading…</td></tr></tbody>
+                    <colgroup><col style="width:12%"><col style="width:27%"><col style="width:27%"><col style="width:14%"><col style="width:20%"></colgroup>
+                    <thead><tr><th>Platform</th><th>Post</th><th>Goes to</th><th>Label</th><th></th></tr></thead>
+                    <tbody id="share-table-body"><tr><td colspan="5" class="empty-state">Loading…</td></tr></tbody>
                 </table>
             </div>
         </section>
     </main>
 
+    <script src="https://cdn.jsdelivr.net/npm/marked@12.0.2/lib/marked.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/marked-footnote@1.4.0/dist/index.umd.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/dompurify@3.1.6/dist/purify.min.js"></script>
+    <script src="../assets/js/markdown.js"></script>
+    <script type="module" src="../assets/js/storage-lite.js"></script>
     <script type="module" src="../assets/js/auth-lite.js"></script>
-    <script type="module" src="../assets/js/firestore-lite.js?v=2"></script>
+    <script type="module" src="../assets/js/firestore-lite.js?v=3"></script>
     <script src="../assets/js/firebase-config.js"></script>
     <script src="dialogs.js"></script>
+    <script src="md-editor.js"></script>
     <script src="admin.js"></script>
     <script src="dashboard.js"></script>
-    <script type="module" src="sharing.js?v=2"></script>
+    <script type="module" src="sharing.js?v=3"></script>
 </body>
 
 </html>
