@@ -47,9 +47,28 @@ export function linkKey(text) {
   return host + path + (query.length ? '?' + new URLSearchParams(query) : '');
 }
 
-// Database document id for a post link (base64url, so it never contains "/").
+// Anything shaped like an address is treated as one (and must then be valid);
+// everything else is a code word.
+export function looksLikeUrl(text) {
+  return /:\/\/|\bwww\.|\/|(?:[a-z0-9-]+\.)+[a-z]{2,}/i.test(String(text));
+}
+
+export function isValidUrl(text) {
+  const t = String(text).trim();
+  if (/(^|\s)https?:\/\/(?:[\w-]+\.)+[a-z]{2,}(?::\d+)?(?:[/?#]|\s|$)/i.test(t)) return true;
+  if (/:\/\/|^https?:/i.test(t)) return false;
+  return /(^|\s)(?:[\w-]+\.)+[a-z]{2,}(?:[/?#]\S*)?(\s|$)/i.test(t);
+}
+
+// "Ice-Donuts", "ice donuts" and "icedonuts" are the same code word.
+function wordKey(text) {
+  const word = String(text).normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  return word ? 'word:' + word : null;
+}
+
+// Database document id for a post link or code word (base64url, so it never contains "/").
 export function shareId(text) {
-  const key = linkKey(text);
+  const key = looksLikeUrl(text) ? (isValidUrl(text) ? linkKey(text) : null) : wordKey(text);
   if (!key) return null;
   const bytes = new TextEncoder().encode(key);
   return btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');

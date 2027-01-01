@@ -19,3 +19,4 @@ worker/.wrangler/
 link/.wrangler/
 # Copied from assets/js/share-key.mjs when the link hub is deployed.
 link/public/match.mjs
+link/public/markdown.js

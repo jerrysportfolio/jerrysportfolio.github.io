@@ -275,9 +275,18 @@ button.contact-link{background:none; font-family:inherit; cursor:pointer; color:
 .admin-dock a[aria-current="page"]{background:var(--ink); color:var(--on-accent);}
 .admin-shell.has-dock{padding-left:96px;}
 
-.share-form{padding:22px 24px; margin-bottom:20px;}
+/* above the table card, so the label menu isn't painted under it */
+.share-form{padding:22px 24px; margin-bottom:20px; position:relative; z-index:5;}
+.share-options{align-items:center; justify-content:space-between; flex-wrap:wrap;}
+.share-label{position:relative; display:flex; width:240px; max-width:100%;}
+.share-label .glass-select-menu{max-height:220px; overflow-y:auto; background:var(--paper-card);}
+.share-actions{justify-content:flex-end;}
+.share-form [hidden], .share-filter[hidden]{display:none;}
+.share-images{margin:14px 0 10px;}
+.share-form .editor-textarea{height:420px;}
+.share-filter{margin-bottom:14px;}
 .share-row{display:flex; gap:10px; margin-top:10px;}
-.share-row input{
+.share-row input[type="text"], .share-row input[type="url"]{
   flex:1; min-width:0; font:inherit; font-size:.95rem; color:var(--ink);
   background:var(--paper); border:1px solid var(--line); border-radius:100px; padding:10px 18px;
 }
@@ -290,7 +299,8 @@ button.contact-link{background:none; font-family:inherit; cursor:pointer; color:
   .admin-dock{left:50%; top:auto; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%); flex-direction:row;}
   .admin-shell.has-dock{padding-left:16px; padding-bottom:120px;}
   .share-row{flex-wrap:wrap;}
-  .share-row input{flex-basis:100%;}
+  .share-row > input{flex-basis:100%;}
+  .share-label{width:100%;}
   .share-table, .share-table tbody, .share-table tr, .share-table td{display:block; width:100%;}
   .share-table colgroup, .share-table thead{display:none;}
   .share-table tr{padding:12px 16px; border-bottom:1px solid var(--line);}
