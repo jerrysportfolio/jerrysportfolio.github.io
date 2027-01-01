@@ -1,6 +1,6 @@
 // Dashboard tabs (dock on the left) and the Sharing tab, which manages the links
 // behind link.iamjerryhu.org. Loaded as a module to share the id logic with it.
-import { extractUrl, linkKey, shareId } from '../assets/js/share-key.mjs';
+import { extractUrl, linkKey, shareId, shortLink } from '../assets/js/share-key.mjs';
 
 const $ = (id) => document.getElementById(id);
 const form = $('share-form');
@@ -126,12 +126,20 @@ async function remove(link) {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
-  const from = normalise(fromInput.value);
+  let from = normalise(fromInput.value);
   // The destination must be one whole address, not text with a link somewhere in it.
   const rawTo = toInput.value.trim();
   const to = /\s/.test(rawTo) ? null : normalise(rawTo);
   if (!from) { statusEl.textContent = 'Paste the whole link of your post.'; return; }
   if (!to) { statusEl.textContent = 'Enter the address to send visitors to.'; return; }
+
+  // Save the real post link, so every visitor's copy of it matches.
+  if (shortLink(from)) {
+    statusEl.textContent = 'Opening the short link…';
+    from = await fetch('https://link.iamjerryhu.org/resolve?url=' + encodeURIComponent(shortLink(from)))
+      .then((r) => r.json()).then((d) => d.url).catch(() => null);
+    if (!from) { statusEl.textContent = "Couldn't open that short link. Paste the full post link instead."; return; }
+  }
 
   const id = shareId(from);
   const clash = links.find((l) => l.id === id && (!editing || editing.id !== id));
