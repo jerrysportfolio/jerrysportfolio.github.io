@@ -310,14 +310,11 @@ li.active .share-check::before{content:"✓"; color:var(--paper);}
   display:inline-flex; align-items:center; gap:7px; font-family:var(--font-code); font-size:.7rem; text-transform:uppercase;
   letter-spacing:.05em; padding:5px 11px; border-radius:100px; border:1px solid var(--line); color:var(--ink);
 }
-.share-badge::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--ink-faint);}
+.share-logo{width:14px; height:14px; flex:none; object-fit:contain;}
+/* X is a black tile; outline it so it doesn't vanish into the dark card */
+.share-logo[src$="/x.svg"]{border-radius:3.5px; box-shadow:0 0 0 1px var(--line);}
 .share-badge[data-platform="Code word"]{border-style:dashed; border-color:var(--ink-faint);}
-.share-badge[data-platform="Code word"]::before{content:"#"; width:auto; height:auto; background:none; font-weight:700;}
-.share-badge[data-platform="X"]::before{background:var(--ink);}
-.share-badge[data-platform="Reddit"]::before{background:#ff4500;}
-.share-badge[data-platform="LinkedIn"]::before{background:#0a66c2;}
-.share-badge[data-platform="Instagram"]::before{background:#e1306c;}
-.share-badge[data-platform="YouTube"]::before{background:#ff0000;}
+.share-badge[data-platform="Code word"]::before{content:"#"; font-weight:700;}
 .share-source{font-size:1.05rem; font-weight:600; overflow-wrap:anywhere;}
 .share-word{font-family:var(--font-code);}
 .share-source a, .share-value a{color:inherit; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:3px;}
