@@ -209,7 +209,7 @@ function render() {
       cell(platformOf(link.from)),
       cell(isUrl ? short(link.from) : link.from, isUrl ? link.from : null, 'post-title-cell'),
       link.type === 'markdown' ? cell('Markdown page') : cell(short(link.to), link.to),
-      cell(labelsOf(link).join(', ') || '—', labelsOf(link).join(', ')),
+      cell(labelsOf(link).join(', ') || '—', null, 'share-labels-cell'),
       actions);
     return tr;
   }));
