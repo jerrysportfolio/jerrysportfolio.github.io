@@ -279,16 +279,54 @@ button.contact-link{background:none; font-family:inherit; cursor:pointer; color:
 .share-options{align-items:center; justify-content:space-between; flex-wrap:wrap;}
 .share-label{position:relative; display:flex; width:240px; max-width:100%;}
 .share-label .glass-select-trigger{border-radius:100px; padding:10px 34px 10px 18px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;}
-.share-label-panel{background:var(--paper-card);}
-.share-label-panel input[type="text"]{
-  width:100%; box-sizing:border-box; font:inherit; font-size:.9rem; color:var(--ink); background:var(--paper);
-  border:1px solid var(--line); border-radius:6px; padding:8px 12px; margin-bottom:6px;
+/* one quiet panel: search on top, then checkbox rows. .share-row is repeated so
+   these beat the form's pill-shaped inputs. */
+.share-label-panel{background:var(--paper-card); border-color:var(--line); border-radius:14px; padding:0; overflow:hidden; -webkit-backdrop-filter:none; backdrop-filter:none; box-shadow:var(--shadow-md);}
+.share-row .share-label-panel input[type="text"]{
+  display:block; width:100%; box-sizing:border-box; font:inherit; font-size:.9rem; color:var(--ink); background:transparent;
+  border:0; border-bottom:1px solid var(--line); border-radius:0; padding:12px 14px; margin:0; outline:none;
 }
-.share-label-panel input:focus{outline:none; border-color:var(--accent);}
-.share-label-panel ul{list-style:none; margin:0; padding:0; max-height:200px; overflow-y:auto;}
-.share-label-panel li.active::after{content:"✓"; float:right;}
+.share-label-panel ul{list-style:none; margin:0; padding:6px; max-height:220px; overflow-y:auto;}
+.share-label-panel ul:empty{display:none;}
+.share-label-panel li{display:flex; align-items:center; gap:10px; padding:9px 8px;}
+.share-label-panel li.active{background:transparent; color:var(--ink);}
+.share-label-panel li:hover{background:var(--accent-wash); color:var(--ink);}
+.share-option-text{min-width:0; overflow-wrap:anywhere;}
+.share-check{
+  flex:none; width:17px; height:17px; box-sizing:border-box; border:1.5px solid var(--ink-faint); border-radius:5px;
+  display:grid; place-items:center; font-size:12px; font-weight:700; line-height:1;
+}
+li.active .share-check{background:var(--ink); border-color:var(--ink);}
+li.active .share-check::before{content:"✓"; color:var(--paper);}
+.share-check-new{border-color:transparent;}
+.share-check-new::before{content:"+"; font-size:18px;}
+
+/* saved links: one card each */
+.share-list{list-style:none; margin:0; padding:0; display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 380px), 1fr)); gap:14px;}
+.share-empty{grid-column:1 / -1; text-align:center; color:var(--ink-faint); padding:40px 0;}
+.share-item{padding:16px 18px; display:flex; flex-direction:column; gap:12px; min-width:0;}
+.share-item-head{display:flex; align-items:center; justify-content:space-between; gap:10px;}
+.share-badge{
+  display:inline-flex; align-items:center; gap:7px; font-family:var(--font-code); font-size:.7rem; text-transform:uppercase;
+  letter-spacing:.05em; padding:5px 11px; border-radius:100px; border:1px solid var(--line); color:var(--ink);
+}
+.share-badge::before{content:""; width:8px; height:8px; border-radius:50%; background:var(--ink-faint);}
+.share-badge[data-platform="Code word"]{border-style:dashed; border-color:var(--ink-faint);}
+.share-badge[data-platform="Code word"]::before{content:"#"; width:auto; height:auto; background:none; font-weight:700;}
+.share-badge[data-platform="X"]::before{background:var(--ink);}
+.share-badge[data-platform="Reddit"]::before{background:#ff4500;}
+.share-badge[data-platform="LinkedIn"]::before{background:#0a66c2;}
+.share-badge[data-platform="Instagram"]::before{background:#e1306c;}
+.share-badge[data-platform="YouTube"]::before{background:#ff0000;}
+.share-source{font-size:1.05rem; font-weight:600; overflow-wrap:anywhere;}
+.share-word{font-family:var(--font-code);}
+.share-source a, .share-value a{color:inherit; text-decoration:underline; text-decoration-color:var(--line); text-underline-offset:3px;}
+.share-field{display:grid; grid-template-columns:72px minmax(0,1fr); gap:10px; align-items:baseline; padding-top:10px; border-top:1px solid var(--line);}
+.share-caption{font-family:var(--font-code); font-size:.68rem; text-transform:uppercase; letter-spacing:.05em; color:var(--ink-faint);}
+.share-value{display:flex; flex-wrap:wrap; gap:6px; font-size:.9rem; overflow-wrap:anywhere;}
+.share-chip{background:var(--accent-wash); border:1px solid var(--line); border-radius:100px; padding:3px 10px; font-size:.8rem;}
+.share-none{color:var(--ink-faint);}
 .share-actions{justify-content:flex-end;}
-.share-table td.share-labels-cell{white-space:normal; overflow-wrap:break-word;}
 .share-form [hidden], .share-filter[hidden]{display:none;}
 .share-images{margin:14px 0 10px;}
 .share-form .editor-textarea{height:420px;}
@@ -301,7 +339,6 @@ button.contact-link{background:none; font-family:inherit; cursor:pointer; color:
 .share-row input:focus{outline:none; border-color:var(--accent);}
 .share-status{margin:10px 4px 0; font-size:.85rem; color:var(--ink-soft);}
 .share-status:empty{display:none;}
-.share-table a:hover{text-decoration:underline;}
 
 @media (max-width:760px){
   .admin-dock{left:50%; top:auto; bottom:calc(14px + env(safe-area-inset-bottom)); transform:translateX(-50%); flex-direction:row;}
@@ -309,12 +346,6 @@ button.contact-link{background:none; font-family:inherit; cursor:pointer; color:
   .share-row{flex-wrap:wrap;}
   .share-row > input[type="text"], .share-row > input[type="url"]{flex-basis:100%;}
   .share-label{width:100%;}
-  .share-table, .share-table tbody, .share-table tr, .share-table td{display:block; width:100%;}
-  .share-table colgroup, .share-table thead{display:none;}
-  .share-table tr{padding:12px 16px; border-bottom:1px solid var(--line);}
-  .share-table tr:last-child{border-bottom:none;}
-  .share-table td, .share-table tr:last-child td{padding:3px 0; border:none;}
-  .share-table .post-row-actions{justify-content:flex-start; padding-top:6px;}
 }
 .share-row [hidden]{display:none;}
 
