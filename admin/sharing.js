@@ -9,14 +9,17 @@ const fromInput = $('share-from');
 const toInput = $('share-to');
 const statusEl = $('share-status');
 const tbody = $('share-table-body');
-const labelInput = $('share-label');
 const labelMenu = $('share-label-menu');
+const labelTrigger = $('share-label-trigger');
+const labelPanel = $('share-label-panel');
+const labelSearch = $('share-label-search');
 const filterEl = $('share-filter');
 const PLATFORMS = { x: 'X', instagram: 'Instagram', linkedin: 'LinkedIn', reddit: 'Reddit', youtube: 'YouTube' };
 
 let links = [];
 let editing = null;
 let type = 'link';
+let picked = []; // labels on the entry being edited
 let filter = null; // label being shown, or null for all
 let dirty = false; // unsaved changes to a Markdown page
 let blogDrawnHidden = location.hash === '#sharing';
@@ -68,39 +71,73 @@ function setType(next) {
 document.querySelectorAll('#share-type .pill').forEach((b) => b.addEventListener('click', () => setType(b.dataset.type)));
 
 // ---------- labels ----------
-const labels = () => [...new Set(links.map((l) => l.label).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+// Older entries have a single `label` string.
+const labelsOf = (link) => link.labels || (link.label ? [link.label] : []);
+const labels = () => [...new Set(links.flatMap(labelsOf))].sort((a, b) => a.localeCompare(b));
 const sameLabel = (a, b) => a.toLowerCase() === b.toLowerCase();
 
-function closeMenu() { labelMenu.hidden = true; }
+function setLabels(values) {
+  picked = [...values];
+  labelTrigger.textContent = picked.join(', ') || 'Labels';
+  labelTrigger.title = picked.join(', ');
+}
 
-function openMenu() {
-  const typed = labelInput.value.trim();
-  const exact = labels().some((l) => sameLabel(l, typed));
-  const options = labels()
-    .filter((l) => exact || l.toLowerCase().includes(typed.toLowerCase()))
+function closeMenu() {
+  labelPanel.hidden = true;
+  labelTrigger.setAttribute('aria-expanded', 'false');
+}
+
+// Ticks or unticks a label; the list stays open so several can be chosen.
+function toggle(value) {
+  setLabels(picked.includes(value) ? picked.filter((l) => l !== value) : [...picked, value]);
+  labelSearch.value = '';
+  renderOptions();
+  labelSearch.focus();
+}
+
+// Existing labels, narrowed by what's typed; "Create" is the last row when nothing is an exact match.
+function renderOptions() {
+  const typed = labelSearch.value.trim();
+  // Labels made for this entry aren't in the saved list yet.
+  const all = [...new Set([...labels(), ...picked])].sort((a, b) => a.localeCompare(b));
+  const options = all
+    .filter((l) => l.toLowerCase().includes(typed.toLowerCase()))
     .map((l) => ({ text: l, value: l }));
-  if (typed && !exact) options.push({ text: 'Create "' + typed + '"', value: typed });
+  if (typed && !all.some((l) => sameLabel(l, typed))) options.push({ text: 'Create "' + typed + '"', value: typed, isNew: true });
   labelMenu.replaceChildren(...options.map((o) => {
     const li = document.createElement('li');
+    const on = !o.isNew && picked.includes(o.value);
+    li.setAttribute('role', 'option');
+    li.setAttribute('aria-selected', String(on));
     li.textContent = o.text;
     li.dataset.value = o.value;
-    // mousedown, so the choice lands before the input loses focus
-    li.addEventListener('mousedown', (e) => { e.preventDefault(); labelInput.value = o.value; closeMenu(); });
+    li.classList.toggle('active', on);
+    li.addEventListener('click', (e) => { e.stopPropagation(); toggle(o.value); });
     return li;
   }));
-  labelMenu.hidden = !options.length;
 }
-labelInput.addEventListener('focus', openMenu);
-labelInput.addEventListener('click', openMenu);
-labelInput.addEventListener('input', openMenu);
-labelInput.addEventListener('blur', closeMenu);
-labelInput.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeMenu();
+
+labelTrigger.addEventListener('click', () => {
+  if (!labelPanel.hidden) return closeMenu();
+  labelSearch.value = '';
+  renderOptions();
+  labelPanel.hidden = false;
+  labelTrigger.setAttribute('aria-expanded', 'true');
+  labelSearch.focus();
+});
+labelSearch.addEventListener('input', renderOptions);
+labelSearch.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') { closeMenu(); labelTrigger.focus(); }
   if (e.key !== 'Enter') return;
-  e.preventDefault(); // Enter picks the label rather than saving the form
+  e.preventDefault(); // Enter ticks the top row rather than saving the form
   const first = labelMenu.querySelector('li');
-  if (!labelMenu.hidden && first) labelInput.value = first.dataset.value;
-  closeMenu();
+  if (first && labelSearch.value.trim()) toggle(first.dataset.value);
+});
+document.addEventListener('pointerdown', (e) => {
+  if (!$('share-label-select').contains(e.target)) closeMenu();
+});
+$('share-label-select').addEventListener('focusout', (e) => {
+  if (e.relatedTarget && !$('share-label-select').contains(e.relatedTarget)) closeMenu();
 });
 
 function renderFilter() {
@@ -149,10 +186,11 @@ function emptyRow(message) {
 function render() {
   renderFilter();
   if (!links.length) return emptyRow('No links yet. Add your first one above.');
-  // by label (unlabelled last), newest first within one
+  // by first label (unlabelled last), newest first within one
+  const key = (l) => [...labelsOf(l)].sort((a, b) => a.localeCompare(b))[0] || '';
   const shown = links
-    .filter((l) => !filter || l.label === filter)
-    .sort((a, b) => (!a.label - !b.label) || (a.label || '').localeCompare(b.label || '') ||
+    .filter((l) => !filter || labelsOf(l).includes(filter))
+    .sort((a, b) => (!key(a) - !key(b)) || key(a).localeCompare(key(b)) ||
       String(b.createdAt).localeCompare(String(a.createdAt)));
   tbody.replaceChildren(...shown.map((link) => {
     const tr = document.createElement('tr');
@@ -171,7 +209,7 @@ function render() {
       cell(platformOf(link.from)),
       cell(isUrl ? short(link.from) : link.from, isUrl ? link.from : null, 'post-title-cell'),
       link.type === 'markdown' ? cell('Markdown page') : cell(short(link.to), link.to),
-      cell(link.label || '—'),
+      cell(labelsOf(link).join(', ') || '—', labelsOf(link).join(', ')),
       actions);
     return tr;
   }));
@@ -195,6 +233,8 @@ function normalise(value) {
 function resetForm() {
   editing = null;
   form.reset();
+  setLabels([]);
+  closeMenu();
   editor.load('', []);
   setType('link');
   dirty = false;
@@ -209,7 +249,7 @@ async function startEdit(link) {
   editing = link;
   fromInput.value = link.from;
   toInput.value = link.to || '';
-  labelInput.value = link.label || '';
+  setLabels(labelsOf(link));
   editor.load(link.markdown, link.images);
   setType(link.type || 'link');
   statusEl.textContent = '';
@@ -256,8 +296,7 @@ form.addEventListener('submit', async (event) => {
     data.to = /\s/.test(rawTo) ? null : normalise(rawTo);
     if (!data.to) { statusEl.textContent = 'Enter the address to send visitors to.'; return; }
   }
-  const label = labelInput.value.trim();
-  if (label) data.label = labels().find((l) => sameLabel(l, label)) || label;
+  if (picked.length) data.labels = [...picked];
 
   submit.disabled = true;
   try {
