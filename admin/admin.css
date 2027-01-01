@@ -286,7 +286,9 @@ button.contact-link{background:none; font-family:inherit; cursor:pointer; color:
 }
 .share-label-panel input:focus{outline:none; border-color:var(--accent);}
 .share-label-panel ul{list-style:none; margin:0; padding:0; max-height:200px; overflow-y:auto;}
+.share-label-panel li.active::after{content:"✓"; float:right;}
 .share-actions{justify-content:flex-end;}
+.share-table td.share-labels-cell{white-space:normal; overflow-wrap:break-word;}
 .share-form [hidden], .share-filter[hidden]{display:none;}
 .share-images{margin:14px 0 10px;}
 .share-form .editor-textarea{height:420px;}
