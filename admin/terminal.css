@@ -107,11 +107,18 @@ body.terminal-body.terminal-maximized { padding: 0; }
 .terminal-line.terminal-ok { color: #4fd67a; }
 .terminal-line.terminal-dim { color: #6b7570; }
 
+/* Invisible, but full-size: phone keyboards can misplace the caret in a field
+   with no width. 16px stops iOS zooming in on focus. */
 .terminal-hidden-input {
   position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 100%;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  font-size: 16px;
   opacity: 0;
-  width: 1px;
-  height: 1px;
   pointer-events: none;
 }
 
